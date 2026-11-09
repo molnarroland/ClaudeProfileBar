@@ -1,0 +1,4 @@
+.build/
+ClaudeProfileBar.app/
+xcuserdata/
+*.xcuserstate
