@@ -85,10 +85,12 @@ enum ClaudeCode {
     /// the shell function, which would pick the *active* profile instead.
     static func openSignIn(for profile: Profile) {
         let script = FileManager.default.temporaryDirectory
-            .appending(path: "claude-signin-\(profile.rawValue).command")
+            .appending(path: "claude-signin-\(profile.id).command")
+        // Single-quoted so a profile name can't run anything in the shell.
+        let quotedName = "'" + profile.name.replacing("'", with: "'\\''") + "'"
         let body = """
             #!/bin/zsh -l
-            echo "Signing in Claude Code for the \(profile.title) profile. Type /login if it doesn't start."
+            echo "Signing in Claude Code for the profile" \(quotedName)". Type /login if it doesn't start."
             export CLAUDE_CONFIG_DIR='\(profile.codeConfigPath)'
             command claude /login
 

@@ -1,6 +1,5 @@
 import CryptoKit
 import Foundation
-import Security
 
 /// Reads a profile's Claude Code sign-in token.
 /// Read-only on purpose: refreshing the token here would replace the one Claude Code
@@ -9,6 +8,8 @@ enum CredentialStore {
     struct Credentials {
         let accessToken: String
         let expiresAt: Date
+        /// e.g. "pro", "max", "team". Older sign-ins don't have it.
+        let subscriptionType: String?
 
         var isExpired: Bool { expiresAt <= .now }
     }
@@ -40,6 +41,7 @@ enum CredentialStore {
         struct OAuth: Decodable {
             let accessToken: String
             let expiresAt: Double   // milliseconds since 1970
+            let subscriptionType: String?
         }
         let claudeAiOauth: OAuth
     }
@@ -48,23 +50,31 @@ enum CredentialStore {
         let oauth = try JSONDecoder().decode(StoredCredentials.self, from: data).claudeAiOauth
         return Credentials(
             accessToken: oauth.accessToken,
-            expiresAt: Date(timeIntervalSince1970: oauth.expiresAt / 1000)
+            expiresAt: Date(timeIntervalSince1970: oauth.expiresAt / 1000),
+            subscriptionType: oauth.subscriptionType
         )
     }
 
+    /// Reads through /usr/bin/security instead of SecItemCopyMatching. Claude Code creates
+    /// the item with that tool, so it's on the item's trusted-app list and reads without a
+    /// prompt. Reading it directly would show a password prompt after every rebuild, and
+    /// Touch ID can't answer those prompts for login-keychain items.
     private static func keychainData(service: String) throws -> Data? {
-        let query: [String: Any] = [
-            kSecClass as String:       kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecReturnData as String:  true,
-            kSecMatchLimit as String:  kSecMatchLimitOne,
-        ]
-        var result: CFTypeRef?
-        let status = SecItemCopyMatching(query as CFDictionary, &result)
-        switch status {
-        case errSecSuccess:      return result as? Data
-        case errSecItemNotFound: return nil
-        default:                 throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+        let process = Process()
+        process.executableURL = URL(filePath: "/usr/bin/security")
+        process.arguments = ["find-generic-password", "-s", service, "-w"]
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        try process.run()
+        let output = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        switch process.terminationStatus {
+        case 0:  break
+        case 44: return nil   // errSecItemNotFound
+        default: throw NSError(domain: NSOSStatusErrorDomain, code: Int(process.terminationStatus))
         }
+        // -w prints the secret followed by a newline.
+        return output.last == UInt8(ascii: "\n") ? output.dropLast() : output
     }
 }

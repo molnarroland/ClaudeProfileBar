@@ -1,9 +1,10 @@
 import Foundation
 
-/// Polls the usage endpoint for every profile, every 5 minutes and on demand.
+/// Polls the usage endpoint for every profile, every 5 minutes and on demand,
+/// including profiles that aren't shown, so the account chooser always has numbers.
 @MainActor
 final class UsageMonitor: ObservableObject {
-    @Published private(set) var usage: [Profile: ProfileUsage] = [:]
+    @Published private(set) var usage: [Profile.ID: ProfileUsage] = [:]
     @Published private(set) var isRefreshing = false
 
     /// The endpoint behind Claude Code's /usage screen. Not a published API.
@@ -11,7 +12,10 @@ final class UsageMonitor: ObservableObject {
     private let refreshInterval: Duration = .seconds(300)
     private var pollingTask: Task<Void, Never>?
 
-    init() {
+    private let store: ProfileStore
+
+    init(store: ProfileStore) {
+        self.store = store
         pollingTask = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refreshAll()
@@ -22,7 +26,7 @@ final class UsageMonitor: ObservableObject {
 
     /// Most recent successful reading across all profiles.
     var lastUpdated: Date? {
-        Profile.allCases.compactMap { usage[$0]?.fetchedAt }.max()
+        store.profiles.compactMap { usage[$0.id]?.fetchedAt }.max()
     }
 
     func refreshAll() async {
@@ -30,9 +34,9 @@ final class UsageMonitor: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        for profile in Profile.allCases {
-            let previous = usage[profile] ?? ProfileUsage()
-            usage[profile] = await fetchUsage(for: profile, keeping: previous)
+        for profile in store.profiles {
+            let previous = usage[profile.id] ?? ProfileUsage()
+            usage[profile.id] = await fetchUsage(for: profile, keeping: previous)
         }
     }
 
@@ -51,6 +55,7 @@ final class UsageMonitor: ObservableObject {
 
         do {
             let credentials = try CredentialStore.read(for: profile)
+            result.plan = ProfileUsage.planName(credentials.subscriptionType) ?? previous.plan
             guard !credentials.isExpired else {
                 result.note = Note.signInExpired
                 result.needsSignIn = true

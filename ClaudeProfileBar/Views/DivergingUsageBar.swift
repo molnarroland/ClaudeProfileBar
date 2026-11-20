@@ -1,12 +1,12 @@
 import SwiftUI
 
-/// One limit for both profiles on a single track.
+/// One limit for the two shown accounts on a single track.
 ///
 ///     42%         SESSION          7%
 ///     ━━━━━━━━━━━━━━━━|━━
 ///     in 2 hr                  in 4 hr
 ///
-/// Personal grows from the centre to the left, Work from the centre to the right.
+/// The Personal account grows from the centre to the left, the Work account to the right.
 /// A side that has no reading shows "–" and an empty half.
 struct DivergingUsageBar: View {
     let label: String
@@ -18,13 +18,13 @@ struct DivergingUsageBar: View {
     var body: some View {
         VStack(spacing: 3) {
             HStack(alignment: .firstTextBaseline) {
-                percentage(personal, tint: Profile.personal.tint)
+                percentage(personal, tint: ProfileKind.personal.tint)
                 Spacer()
                 Text(label.uppercased())
                     .font(.caption2)
                     .foregroundStyle(.secondary)
                 Spacer()
-                percentage(work, tint: Profile.work.tint)
+                percentage(work, tint: ProfileKind.work.tint)
             }
 
             track
@@ -53,12 +53,12 @@ struct DivergingUsageBar: View {
                     .fill(.quaternary)
 
                 UnevenRoundedRectangle(topLeadingRadius: 3, bottomLeadingRadius: 3)
-                    .fill(Profile.personal.tint)
+                    .fill(ProfileKind.personal.tint)
                     .frame(width: leftWidth)
                     .offset(x: half - leftWidth)
 
                 UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3)
-                    .fill(Profile.work.tint)
+                    .fill(ProfileKind.work.tint)
                     .frame(width: rightWidth)
                     .offset(x: half)
 

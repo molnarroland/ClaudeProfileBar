@@ -70,4 +70,13 @@ struct ProfileUsage: Equatable {
     var note: String?
     /// True when the user has to sign in to Claude Code again; shows a "Sign in…" button.
     var needsSignIn = false
+    /// Subscription plan saved with the Claude Code sign-in, e.g. "Pro" or "Max".
+    /// Nil when Claude Code didn't save one; the badge is then left out.
+    var plan: String?
+
+    /// Display name for the subscription type Claude Code stores ("max" → "Max").
+    static func planName(_ subscriptionType: String?) -> String? {
+        guard let type = subscriptionType?.trimmingCharacters(in: .whitespaces), !type.isEmpty else { return nil }
+        return type.prefix(1).uppercased() + type.dropFirst()
+    }
 }

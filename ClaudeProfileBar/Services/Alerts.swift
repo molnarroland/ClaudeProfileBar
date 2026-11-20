@@ -27,20 +27,34 @@ enum Alerts {
     }
 
     /// First-run question. Returns nil if the user chose Quit.
-    static func askWhichProfileIsSignedIn() -> Profile? {
+    static func askWhichProfileIsSignedIn(among profiles: [Profile]) -> Profile? {
         let alert = NSAlert()
         alert.messageText = "Which account is Claude signed in to right now?"
         alert.informativeText = """
             Claude Profile Bar will quit Claude Desktop, back up your Claude data \
             to a Claude-Backup folder in your home folder, and keep your current \
-            sign-in as the profile you pick. The other profile starts signed out.
+            sign-in as the profile you pick. The other profiles start signed out.
             """
-        Profile.allCases.forEach { alert.addButton(withTitle: $0.title) }
+        profiles.forEach { alert.addButton(withTitle: $0.name) }
         alert.addButton(withTitle: "Quit")
         NSApp.activate()
 
         let firstButton = NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
         let index = alert.runModal().rawValue - firstButton
-        return Profile.allCases.indices.contains(index) ? Profile.allCases[index] : nil
+        return profiles.indices.contains(index) ? profiles[index] : nil
+    }
+
+    /// Asks before taking a profile off the list.
+    static func confirmRemoving(_ profile: Profile) -> Bool {
+        let alert = NSAlert()
+        alert.messageText = "Remove \(profile.name)?"
+        alert.informativeText = """
+            Its folders stay on disk (\(profile.desktopFolderName) and \(profile.displayCodeConfigPath)), \
+            so adding a profile with the same name later brings its sign-ins back.
+            """
+        alert.addButton(withTitle: "Remove")
+        alert.addButton(withTitle: "Cancel")
+        NSApp.activate()
+        return alert.runModal() == .alertFirstButtonReturn
     }
 }

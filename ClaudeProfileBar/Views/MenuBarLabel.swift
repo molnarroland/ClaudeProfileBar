@@ -1,18 +1,30 @@
 import SwiftUI
 
-/// The menu bar item: the active profile's icon plus its session usage.
-/// While switching, the icon becomes a spinning-arrows symbol.
+/// The menu bar item: the active profile's icon plus its session usage. When Claude Desktop
+/// and Claude Code use different profiles, both appear, Desktop's first.
+/// While switching, it becomes a spinning-arrows symbol.
 struct MenuBarLabel: View {
-    let active: Profile
+    struct Entry {
+        let symbol: String
+        let session: UsageWindow?
+    }
+
+    let entries: [Entry]
     let isSwitching: Bool
-    let session: UsageWindow?
 
     var body: some View {
         HStack(spacing: 3) {
-            Image(systemName: isSwitching ? "arrow.triangle.2.circlepath" : active.symbol)
-            if let session {
-                Text(session.percentText)
-                    .monospacedDigit()
+            if isSwitching {
+                Image(systemName: "arrow.triangle.2.circlepath")
+            } else {
+                ForEach(entries.indices, id: \.self) { index in
+                    if index > 0 { Text("·") }
+                    Image(systemName: entries[index].symbol)
+                    if let session = entries[index].session {
+                        Text(session.percentText)
+                            .monospacedDigit()
+                    }
+                }
             }
         }
     }
@@ -20,10 +32,12 @@ struct MenuBarLabel: View {
 
 #Preview {
     VStack(alignment: .leading, spacing: 10) {
-        MenuBarLabel(active: .personal, isSwitching: false, session: PreviewData.window(42, hours: 2))
-        MenuBarLabel(active: .work, isSwitching: false, session: PreviewData.window(7, hours: 4))
-        MenuBarLabel(active: .work, isSwitching: true, session: nil)
-        MenuBarLabel(active: .personal, isSwitching: false, session: nil)
+        MenuBarLabel(entries: [.init(symbol: PreviewData.personal.symbol, session: PreviewData.window(42, hours: 2))], isSwitching: false)
+        MenuBarLabel(entries: [.init(symbol: PreviewData.work.symbol, session: PreviewData.window(7, hours: 4))], isSwitching: false)
+        MenuBarLabel(entries: [.init(symbol: PreviewData.personal.symbol, session: PreviewData.window(42, hours: 2)),
+                               .init(symbol: PreviewData.work.symbol, session: PreviewData.window(7, hours: 4))], isSwitching: false)
+        MenuBarLabel(entries: [.init(symbol: PreviewData.work.symbol, session: nil)], isSwitching: true)
+        MenuBarLabel(entries: [.init(symbol: PreviewData.personal.symbol, session: nil)], isSwitching: false)
     }
     .padding()
 }

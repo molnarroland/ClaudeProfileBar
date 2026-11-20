@@ -1,26 +1,26 @@
 import AppKit
 import ServiceManagement
 
-/// Owns which profile is active and performs switches for both Claude Desktop and Claude Code.
+/// Performs switches for both Claude Desktop and Claude Code.
+/// Which profile is active is kept in the ProfileStore.
 @MainActor
 final class ProfileSwitcher: ObservableObject {
-    @Published private(set) var active: Profile
     @Published private(set) var isBusy = false
     /// Progress or error text for the panel. Empty means there is nothing to report.
     @Published private(set) var status = ""
 
     private enum DefaultsKey {
-        static let activeProfile = "activeProfile"
         static let setupDone = "setupDone"
     }
 
+    private let store: ProfileStore
     private let defaults = UserDefaults.standard
 
-    init() {
-        active = defaults.string(forKey: DefaultsKey.activeProfile).flatMap(Profile.init) ?? .personal
+    init(store: ProfileStore) {
+        self.store = store
 
         if defaults.bool(forKey: DefaultsKey.setupDone) {
-            try? ClaudeCode.activate(active)
+            try? ClaudeCode.activate(store.activeProfile(.code))
         } else {
             Task { await runFirstTimeSetup() }
         }
@@ -28,20 +28,31 @@ final class ProfileSwitcher: ObservableObject {
 
     // MARK: Switching
 
-    func switchTo(_ target: Profile) async {
-        guard target != active, !isBusy else { return }
-        if ClaudeDesktop.isRunning, !Alerts.confirmClosingDesktop() { return }
+    /// Makes `target` the profile of every app in `scope` that isn't already using it.
+    func switchTo(_ target: Profile, scope: SwitchScope) async {
+        let apps = scope.apps.filter { store.active[$0] != target.id }
+        guard !apps.isEmpty, !isBusy else { return }
+        let switchesDesktop = apps.contains(.desktop)
+        if switchesDesktop, ClaudeDesktop.isRunning, !Alerts.confirmClosingDesktop() { return }
 
         await perform {
-            self.status = "Quitting Claude…"
-            let wasRunning = try await ClaudeDesktop.quit()
+            let what = apps.count == 2 ? "" : " \(apps.first!.fullName)"
+            self.status = "Switching\(what) to \(target.name)…"
 
-            self.status = "Switching to \(target.title)…"
-            try ClaudeDesktop.swapDataFolder(from: self.active, to: target)
-            try ClaudeCode.activate(target)
-            self.setActive(target)
+            if apps.contains(.code) {
+                try ClaudeCode.activate(target)
+                self.store.setActive(target.id, in: [.code])
+            }
+            if switchesDesktop {
+                self.status = "Quitting Claude…"
+                let wasRunning = try await ClaudeDesktop.quit()
 
-            if wasRunning { try await ClaudeDesktop.launch() }
+                self.status = "Switching\(what) to \(target.name)…"
+                try ClaudeDesktop.swapDataFolder(from: self.store.activeProfile(.desktop), to: target)
+                self.store.setActive(target.id, in: [.desktop])
+
+                if wasRunning { try await ClaudeDesktop.launch() }
+            }
         }
     }
 
@@ -50,7 +61,7 @@ final class ProfileSwitcher: ObservableObject {
     /// Asks which account is signed in now, backs everything up, and adopts the
     /// current Claude Desktop and Claude Code setup as that profile.
     private func runFirstTimeSetup() async {
-        guard let current = Alerts.askWhichProfileIsSignedIn() else {
+        guard let current = Alerts.askWhichProfileIsSignedIn(among: store.profiles) else {
             NSApp.terminate(nil)
             return
         }
@@ -65,7 +76,7 @@ final class ProfileSwitcher: ObservableObject {
             try ClaudeCode.seed(current)
             try ClaudeCode.installShellHook()
             try ClaudeCode.activate(current)
-            self.setActive(current)
+            self.store.setActive(current.id, in: Set(ClaudeApp.allCases))
             self.defaults.set(true, forKey: DefaultsKey.setupDone)
 
             if wasRunning { try await ClaudeDesktop.launch() }
@@ -74,7 +85,7 @@ final class ProfileSwitcher: ObservableObject {
                 Backup: \(backup.path(percentEncoded: false))
 
                 Open a new terminal and run claude. If it asks you to sign in, \
-                run /login once with your \(current.title) account.
+                run /login once with your \(current.name) account.
                 """)
         }
         if !succeeded {
@@ -97,11 +108,6 @@ final class ProfileSwitcher: ObservableObject {
             status = error.localizedDescription
             return false
         }
-    }
-
-    private func setActive(_ profile: Profile) {
-        active = profile
-        defaults.set(profile.rawValue, forKey: DefaultsKey.activeProfile)
     }
 
     // MARK: Open at Login

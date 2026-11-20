@@ -4,7 +4,7 @@ import AppKit
 ///
 /// Claude Desktop has no profile picker, so a profile *is* a data folder.
 /// The active profile's folder lives at ~/Library/Application Support/Claude;
-/// the other one is parked next to it as Claude-<Profile>.
+/// the others are parked next to it under their own folder names, e.g. Claude-Work.
 @MainActor
 enum ClaudeDesktop {
     /// Check yours with:  osascript -e 'id of app "Claude"'
@@ -37,12 +37,12 @@ enum ClaudeDesktop {
         try await NSWorkspace.shared.openApplication(at: url, configuration: .init())
     }
 
-    /// Parks the live folder as Claude-<current>, then moves Claude-<target> into its place.
+    /// Parks the live folder under the current profile's name, then moves the target's folder into its place.
     /// If the target was never used there is nothing to move, and Claude starts at its sign-in screen.
     static func swapDataFolder(from current: Profile, to target: Profile) throws {
         let fileManager = FileManager.default
-        let parked = applicationSupport.appending(path: current.parkedDesktopFolderName)
-        let incoming = applicationSupport.appending(path: target.parkedDesktopFolderName)
+        let parked = applicationSupport.appending(path: current.desktopFolderName)
+        let incoming = applicationSupport.appending(path: target.desktopFolderName)
 
         // Never overwrite a parked profile.
         if fileManager.fileExists(atPath: parked.path) {
