@@ -142,6 +142,15 @@ When the app reopens Claude Desktop, it gives it the Desktop profile's folder in
 
 Open `ClaudeProfileBar.xcodeproj` in Xcode. Every view file ends with `#Preview` blocks; show the canvas (⌥⌘↩) to see a view without running the app. Views take plain values instead of the live models, so previews never touch the keychain, the network or Claude Desktop. `PanelView.swift` has a preview for each state.
 
+Run the tests with ⌘U, or from the command line:
+
+```sh
+xcodebuild -project ClaudeProfileBar.xcodeproj -scheme ClaudeProfileBar \
+  -destination "platform=macOS" -derivedDataPath .build test
+```
+
+The test target compiles the app's sources itself instead of running inside the app, and works only on temporary folders and its own UserDefaults, so running it never switches or changes your profiles.
+
 To regenerate the app icon: `swift make-icon.swift`.
 
 ```
@@ -172,6 +181,7 @@ ClaudeProfileBar/
     PlanBadge.swift             plan badge and active tick
   Previews/
     PreviewData.swift           sample profiles and readings used by the previews
+ClaudeProfileBarTests/          folder swap and recovery, profile list and naming, usage decoding
 docs/                           GitHub Pages site
 ```
 

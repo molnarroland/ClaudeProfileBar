@@ -21,9 +21,12 @@ final class ProfileStore: ObservableObject {
     }
 
     private let defaults: UserDefaults
+    /// Where Claude Desktop's data folders live.
+    private let desktopRoot: URL
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, desktopRoot: URL = ClaudeDesktop.applicationSupport) {
         self.defaults = defaults
+        self.desktopRoot = desktopRoot
         let saved = defaults.data(forKey: DefaultsKey.profiles)
             .flatMap { try? JSONDecoder().decode([Profile].self, from: $0) }
         let profiles = saved.flatMap { $0.isEmpty ? nil : $0 } ?? Profile.defaults
@@ -119,7 +122,7 @@ final class ProfileStore: ObservableObject {
     private func isForeignDesktopFolder(_ profile: Profile) -> Bool {
         if ClaudeDesktop.reservedFolderNames.contains(profile.desktopFolderName.lowercased()) { return true }
         let fileManager = FileManager.default
-        let folder = ClaudeDesktop.applicationSupport.appending(path: profile.desktopFolderName)
+        let folder = desktopRoot.appending(path: profile.desktopFolderName)
         return fileManager.fileExists(atPath: folder.path)
             && !ClaudeDesktop.isMarked(folder)
             && !fileManager.fileExists(atPath: profile.codeConfigPath)
