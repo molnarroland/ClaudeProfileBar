@@ -91,7 +91,9 @@ Switching Claude Desktop quits and relaunches it, so the app asks first if Claud
 
 Each profile is a pair of folders: a Claude Desktop data folder and a Claude Code config folder. Folder names are fixed when the profile is created, so renaming a profile never loses its sign-ins.
 
-**Claude Desktop** stores everything in `~/Library/Application Support/Claude`. The app keeps the active profile's data there and parks the others next to it under their own names (`Claude-Work`, `Claude-SideProject`, …). Switching quits Claude politely (it never force-quits), moves the current folder aside, moves the target's folder into place and relaunches Claude. If the move fails, it's rolled back, and an existing parked folder is never overwritten.
+**Claude Desktop** stores everything in `~/Library/Application Support/Claude`. The app keeps the active profile's data there and parks the others next to it under their own names (`Claude-Work`, `Claude-SideProject`, …). Switching quits Claude politely (it never force-quits), moves the current folder aside, moves the target's folder into place and relaunches Claude. If the move fails, it's rolled back, and an existing parked folder is never overwritten. A switch changes Desktop before Code, so if Desktop can't be switched, nothing changes, and Claude is reopened.
+
+Each data folder holds a small `.claude-profile-bar-id` file naming its profile. At launch and before each switch the app uses it to repair a swap that was interrupted. If it can't tell which of two folders to keep, it says so and leaves both alone.
 
 **Claude Code** reads its settings, history and sign-in from `CLAUDE_CONFIG_DIR`. The app writes the active profile's folder to `~/.config/claude-profile/active` and installs this function in `~/.zshrc`:
 
@@ -107,6 +109,8 @@ claude() {
 
 It also sets `CLAUDE_CONFIG_DIR` with `launchctl setenv`, so editors launched afterwards (VS Code, JetBrains) pick up the active profile too.
 
+When the app reopens Claude Desktop, it gives it the Desktop profile's folder instead, so Desktop's Code tab stays on the same profile as its account.
+
 **Usage** comes from the same endpoint Claude Code's `/usage` screen uses. For each profile, the app reads that profile's Claude Code token from the macOS keychain (through `/usr/bin/security`, which avoids repeated password prompts) and asks `api.anthropic.com` for the current limits.
 
 ## Privacy
@@ -120,6 +124,7 @@ It also sets `CLAUDE_CONFIG_DIR` with `launchctl setenv`, so editors launched af
 - The usage endpoint isn't a published API and may change without notice. If it does, the bars show "Usage unavailable" until the app is updated. Switching is unaffected.
 - Usage needs a Claude Code sign-in for that profile. A profile that only uses Claude Desktop won't show usage.
 - Terminal switching relies on the `claude` function in `~/.zshrc`. Other shells need an equivalent function.
+- If Desktop and Code use different profiles and you open Claude Desktop yourself (after quitting it, or after a switch made while it was closed), its Code tab uses the Code profile's folder. It's right whenever the app reopens Desktop for you.
 - Claude Desktop is found by its bundle identifier, `com.anthropic.claudefordesktop`.
 
 ## Uninstall

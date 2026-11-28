@@ -82,6 +82,7 @@ final class ProfileStore: ObservableObject {
     enum EditError: LocalizedError {
         case noUsableName
         case foldersTaken(String)
+        case folderNotOurs(String)
 
         var errorDescription: String? {
             switch self {
@@ -89,6 +90,8 @@ final class ProfileStore: ObservableObject {
                 "The name needs at least one letter or digit."
             case .foldersTaken(let other):
                 "\(other) already uses folders with this name. Pick a different name."
+            case .folderNotOurs(let folder):
+                "\(folder) belongs to something else. Pick a different name."
             }
         }
     }
@@ -105,8 +108,21 @@ final class ProfileStore: ObservableObject {
         }) {
             throw EditError.foldersTaken(clash.name)
         }
+        if isForeignDesktopFolder(profile) { throw EditError.folderNotOurs(profile.desktopFolderName) }
         profiles.append(profile)
         return profile
+    }
+
+    /// True when the profile's Desktop folder is Claude's own, or exists without being one
+    /// this app made. Folders parked by earlier versions have no marker, but they do
+    /// come with a Claude Code folder of the same name.
+    private func isForeignDesktopFolder(_ profile: Profile) -> Bool {
+        if ClaudeDesktop.reservedFolderNames.contains(profile.desktopFolderName.lowercased()) { return true }
+        let fileManager = FileManager.default
+        let folder = ClaudeDesktop.applicationSupport.appending(path: profile.desktopFolderName)
+        return fileManager.fileExists(atPath: folder.path)
+            && !ClaudeDesktop.isMarked(folder)
+            && !fileManager.fileExists(atPath: profile.codeConfigPath)
     }
 
     /// Changes name, type and icon. The folders keep their original names.
